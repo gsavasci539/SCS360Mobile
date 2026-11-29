@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">SCS360</string>
+    <string name="notification_public_message">Yeni bildiriminiz var. Ayrıntıları uygulamada görüntüleyin.</string>
 </resources>

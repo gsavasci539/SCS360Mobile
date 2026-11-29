@@ -10,6 +10,7 @@ import android.graphics.Color
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.os.Build
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.example.MainActivity
@@ -31,6 +32,7 @@ object NotificationHelper {
     const val EXTRA_PAYLOAD_ID = "extra_payload_id"
 
     private val notificationIdCounter = AtomicInteger(1001)
+    private const val TAG = "NotificationHelper"
 
     fun areNotificationsEnabled(context: Context): Boolean {
         return NotificationManagerCompat.from(context).areNotificationsEnabled()
@@ -50,8 +52,8 @@ object NotificationHelper {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK
             }
             context.startActivity(intent)
-        } catch (e: Exception) {
-            e.printStackTrace()
+        } catch (_: Exception) {
+            Log.w(TAG, "Bildirim ayarları açılamadı.")
         }
     }
 
@@ -79,7 +81,7 @@ object NotificationHelper {
                 vibrationPattern = longArrayOf(0, 300, 150, 300)
                 setSound(defaultSoundUri, audioAttributes)
                 setShowBadge(true)
-                lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
+                lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
             }
 
             // 2. Attendance Channel
@@ -95,7 +97,7 @@ object NotificationHelper {
                 vibrationPattern = longArrayOf(0, 250, 150, 250)
                 setSound(defaultSoundUri, audioAttributes)
                 setShowBadge(true)
-                lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
+                lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
             }
 
             // 3. Finance & Invoices Channel
@@ -111,7 +113,7 @@ object NotificationHelper {
                 vibrationPattern = longArrayOf(0, 250, 150, 250)
                 setSound(defaultSoundUri, audioAttributes)
                 setShowBadge(true)
-                lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
+                lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
             }
 
             // 4. Messages Channel
@@ -127,7 +129,7 @@ object NotificationHelper {
                 vibrationPattern = longArrayOf(0, 200, 100, 200, 100, 250)
                 setSound(defaultSoundUri, audioAttributes)
                 setShowBadge(true)
-                lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
+                lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
             }
 
             // 5. Health & Daily Reports Channel
@@ -142,7 +144,7 @@ object NotificationHelper {
                 enableVibration(true)
                 setSound(defaultSoundUri, audioAttributes)
                 setShowBadge(true)
-                lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
+                lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
             }
 
             // 6. Academic & Grades Channel (Yeni Not & Sınav Bildirimleri)
@@ -158,7 +160,7 @@ object NotificationHelper {
                 vibrationPattern = longArrayOf(0, 300, 100, 300)
                 setSound(defaultSoundUri, audioAttributes)
                 setShowBadge(true)
-                lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
+                lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
             }
 
             notificationManager.createNotificationChannels(
@@ -195,6 +197,14 @@ object NotificationHelper {
 
         val defaultSoundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
 
+        val publicVersion = NotificationCompat.Builder(context, channelId)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.app_name))
+            .setContentText(context.getString(R.string.notification_public_message))
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .build()
+
         val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
@@ -210,15 +220,16 @@ object NotificationHelper {
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicVersion)
 
         try {
             val notificationManagerCompat = NotificationManagerCompat.from(context)
             notificationManagerCompat.notify(notificationId, builder.build())
         } catch (e: SecurityException) {
             // Android 13+ permission not yet granted or denied
-        } catch (e: Exception) {
-            e.printStackTrace()
+        } catch (_: Exception) {
+            Log.w(TAG, "Bildirim gösterilemedi.")
         }
     }
 
@@ -235,14 +246,13 @@ object NotificationHelper {
                         val token = task.result
                         val session = com.example.data.local.SessionManager(context)
                         session.saveFcmToken(token)
-                        android.util.Log.d("NotificationHelper", "FCM Token initialized: $token")
                     }
-                } catch (t: Throwable) {
-                    t.printStackTrace()
+                } catch (_: Throwable) {
+                    Log.w(TAG, "Bildirim kaydı tamamlanamadı.")
                 }
             }
-        } catch (e: Throwable) {
-            e.printStackTrace()
+        } catch (_: Throwable) {
+            Log.w(TAG, "Bildirim hizmeti başlatılamadı.")
         }
     }
 
@@ -251,8 +261,8 @@ object NotificationHelper {
             if (branchId.isNotBlank()) {
                 FirebaseMessaging.getInstance().subscribeToTopic("branch_$branchId")
             }
-        } catch (e: Throwable) {
-            e.printStackTrace()
+        } catch (_: Throwable) {
+            Log.w(TAG, "Şube bildirim kaydı tamamlanamadı.")
         }
     }
 

@@ -1,19 +1,13 @@
 package com.example.util
 
-import android.util.Log
 import com.example.data.local.SessionManager
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 
 class Okul360FirebaseMessagingService : FirebaseMessagingService() {
 
-    companion object {
-        private const val TAG = "Okul360FCMService"
-    }
-
     override fun onNewToken(token: String) {
         super.onNewToken(token)
-        Log.d(TAG, "Yeni Firebase Cloud Messaging (FCM) Cihaz Tokenı alındı: $token")
         val sessionManager = SessionManager(applicationContext)
         sessionManager.saveFcmToken(token)
         // Token backend sunucusuna kaydedilebilir
@@ -21,8 +15,6 @@ class Okul360FirebaseMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(remoteMessage: RemoteMessage) {
         super.onMessageReceived(remoteMessage)
-        Log.d(TAG, "FCM Mesajı Geldi: from=${remoteMessage.from}, data=${remoteMessage.data}")
-
         // 1. Data payload
         val data = remoteMessage.data
         val type = data["type"] ?: data["category"] ?: "ANNOUNCEMENT"
