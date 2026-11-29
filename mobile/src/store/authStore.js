@@ -24,8 +24,8 @@ const useAuthStore = create((set, get) => ({
         await AsyncStorage.setItem('refreshToken', refreshToken);
       } else await AsyncStorage.removeItem('refreshToken');
       set({ user: userData, token, refreshToken, isAuthenticated: true, workspace: null });
-    } catch (error) {
-      console.error('Login storage error:', error);
+    } catch {
+      console.error('Login storage error');
     }
   }),
 
@@ -37,8 +37,8 @@ const useAuthStore = create((set, get) => ({
       await AsyncStorage.removeItem('user');
       await AsyncStorage.removeItem('refreshToken');
       set({ user: null, token: null, refreshToken: null, isAuthenticated: false, workspace: null });
-    } catch (error) {
-      console.error('Logout storage error:', error);
+    } catch {
+      console.error('Logout storage error');
     }
   }),
 
@@ -59,8 +59,8 @@ const useAuthStore = create((set, get) => ({
         const response = await api.get('/auth/me');
         if (get().isAuthenticated && get().token === token) await get().setUser(response.data?.data || response.data);
       }
-    } catch (error) {
-      console.error('Load user storage error:', error);
+    } catch {
+      console.error('Load user storage error');
     }
   },
 }));

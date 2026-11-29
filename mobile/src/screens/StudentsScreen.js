@@ -55,13 +55,10 @@ export default function StudentsScreen({ navigation }) {
   const fetchStudents = async () => {
     try {
       const response = await api.get('/students');
-      console.log('Students response:', response.data);
       const data = response.data?.items || response.data || [];
       setStudents(Array.isArray(data) ? data : []);
       setFilteredStudents(Array.isArray(data) ? data : []);
-    } catch (error) {
-      console.error('Students fetch error:', error.response?.data || error.message);
-      console.error('Full error:', error);
+    } catch {
       setStudents([]);
       setFilteredStudents([]);
     } finally {
@@ -72,11 +69,9 @@ export default function StudentsScreen({ navigation }) {
   const fetchClasses = async () => {
     try {
       const response = await api.get('/classes');
-      console.log('Classes response:', response.data);
       const data = response.data?.items || response.data || [];
       setClasses(Array.isArray(data) ? data : []);
-    } catch (error) {
-      console.error('Classes fetch error:', error.response?.data || error.message);
+    } catch {
       setClasses([]);
     }
   };
@@ -90,8 +85,7 @@ export default function StudentsScreen({ navigation }) {
       }
       setModalVisible(false);
       fetchStudents();
-    } catch (error) {
-      console.error('Save student error:', error);
+    } catch {
       alert('Kaydedilemedi');
     }
   };
@@ -101,8 +95,7 @@ export default function StudentsScreen({ navigation }) {
       await api.delete(`/students/${editingStudent.id}`);
       setModalVisible(false);
       fetchStudents();
-    } catch (error) {
-      console.error('Delete student error:', error);
+    } catch {
       alert('Silinemedi');
     }
   };

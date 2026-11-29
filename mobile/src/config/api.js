@@ -1,6 +1,7 @@
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { applyHeaders, readSession, commitRefresh, clearRefresh } from './authStorage.mjs';
+import { describeApiRequest } from './apiDiagnostics.mjs';
 
 // Supplied by the deployment owner; no embedded production host or merchant keys.
 export const API_BASE_URL = (process.env.EXPO_PUBLIC_API_BASE_URL || '').trim().replace(/\/$/, '');
@@ -10,7 +11,6 @@ export let lastApiLog = {
   url: null,
   method: null,
   status: null,
-  data: null,
   error: null,
 };
 
@@ -60,11 +60,7 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => {
     lastApiLog = {
-      timestamp: new Date().toLocaleTimeString('tr-TR'),
-      url: response.config?.url || '',
-      method: (response.config?.method || 'GET').toUpperCase(),
-      status: response.status,
-      data: null,
+      ...describeApiRequest(response.config, response.status),
       error: null,
     };
 
@@ -88,11 +84,7 @@ api.interceptors.response.use(
   },
   async (error) => {
     lastApiLog = {
-      timestamp: new Date().toLocaleTimeString('tr-TR'),
-      url: error.config?.url || '',
-      method: (error.config?.method || 'POST').toUpperCase(),
-      status: error.response?.status || 'AĞ HATASI',
-      data: null,
+      ...describeApiRequest(error.config, error.response?.status),
       error: 'İstek başarısız',
     };
 

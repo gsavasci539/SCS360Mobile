@@ -29,10 +29,10 @@ export default function LoginScreen({ navigation }) {
   const testServerHealth = async () => {
     setCheckingHealth(true);
     try {
-      const data = await checkBackend();
-      setHealthStatus({ ok: true, data });
-    } catch (err) {
-      setHealthStatus({ ok: false, error: formatApiError(err) });
+      await checkBackend();
+      setHealthStatus({ ok: true });
+    } catch {
+      setHealthStatus({ ok: false, error: 'Sunucu durumu doğrulanamadı.' });
     } finally {
       setCheckingHealth(false);
     }
@@ -98,9 +98,8 @@ export default function LoginScreen({ navigation }) {
             }
             try {
               await api.post('/auth/forgot-password', { email });
-              Alert.alert('Başarılı', 'Şifre sıfırlama linki e-posta adresinize gönderildi');
-            } catch (error) {
-              console.error('Forgot password error:', error);
+              Alert.alert('Talep alındı', 'Adres kayıtlıysa ve e-posta hizmeti etkinse sıfırlama bağlantısı gönderilir.');
+            } catch {
               Alert.alert('Hata', 'İşlem başarısız');
             }
           },
@@ -228,7 +227,7 @@ export default function LoginScreen({ navigation }) {
                   <Text style={styles.logSubText}>Kontrol ediliyor...</Text>
                 ) : healthStatus?.ok ? (
                   <Text style={styles.logSuccessText}>
-                    ✅ Sunucu Aktif ({JSON.stringify(healthStatus.data)})
+                    ✅ Sunucu Aktif
                   </Text>
                 ) : (
                   <Text style={styles.logErrorText}>
@@ -248,12 +247,10 @@ export default function LoginScreen({ navigation }) {
               </View>
 
               <View style={styles.logSection}>
-                <Text style={styles.logSectionLabel}>Sunucudan Dönen Son Yanıt / Hata:</Text>
+                <Text style={styles.logSectionLabel}>Son İsteğin Sonucu:</Text>
                 <View style={styles.logBox}>
                   <Text style={styles.logJsonText}>
-                    {lastApiLog.data
-                      ? JSON.stringify(lastApiLog.data, null, 2)
-                      : lastApiLog.error || 'Kayıt bulunamadı'}
+                    {lastApiLog.error || (lastApiLog.status ? 'İstek tamamlandı' : 'Kayıt bulunamadı')}
                   </Text>
                 </View>
               </View>
