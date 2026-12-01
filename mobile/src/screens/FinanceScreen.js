@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, ScrollView, Button, TextInput, Modal } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import api, { API_BASE_URL, formatApiError } from '../config/api';
 import useAuthStore from '../store/authStore';
 import SchoolCheckout from '../payments/SchoolCheckout';
@@ -23,7 +22,7 @@ export default function FinanceScreen() {
     (async () => {
       setBusy(true); setError(''); setRows([]); setSelected(null);
       try {
-        const organization = await AsyncStorage.getItem('workspaceOrganizationId') || user?.organization_id || '';
+        const organization = workspace?.id || user?.organization_id || '';
         if (user?.is_super_admin && !organization) throw Error('Finans için açık bir kurum seçin.');
         if (active) setScope(`${API_BASE_URL}:${user?.id}:${organization}`);
         let items = [];

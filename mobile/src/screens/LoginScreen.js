@@ -72,9 +72,9 @@ export default function LoginScreen({ navigation }) {
       }
 
       // Her şey doğruysa giriş yap ve yönlendir
-      await login(user, access_token, refresh_token);
+      const sessionId = await login(user, access_token, refresh_token);
       const me = await api.get('/auth/me');
-      await useAuthStore.getState().setUser(me.data?.data || me.data);
+      await useAuthStore.getState().setUser(me.data?.data || me.data, sessionId);
     } catch (error) {
       const errorMsg = formatApiError(error);
       Alert.alert('Giriş Hatası', errorMsg);

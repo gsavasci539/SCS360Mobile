@@ -1,6 +1,6 @@
 import axios from 'axios';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { applyHeaders, readSession, commitRefresh, clearRefresh } from './authStorage.mjs';
+import { applyHeaders, createRefreshCoordinator } from './authStorage.mjs';
+import { sessionStorage } from './sessionStorage.js';
 import { describeApiRequest } from './apiDiagnostics.mjs';
 
 // Supplied by the deployment owner; no embedded production host or merchant keys.
@@ -23,30 +23,37 @@ export const api = axios.create({
   },
 });
 
-// Single-flight refresh token queue to deduplicate concurrent refresh calls
-let isRefreshing = false;
-let failedQueue = [];
+function configuredApiBase() {
+  if (!API_BASE_URL) throw new Error('API adresi yapılandırılmamış (EXPO_PUBLIC_API_BASE_URL).');
+  const endpoint = new URL(API_BASE_URL);
+  const dev = typeof __DEV__ !== 'undefined' && __DEV__;
+  if (endpoint.username || endpoint.password || endpoint.search || endpoint.hash || endpoint.protocol !== 'https:' && !(dev && endpoint.protocol === 'http:')) throw new Error('Geçerli HTTPS API adresi gerekli.');
+  return API_BASE_URL;
+}
+const authEndpoint = action => `${configuredApiBase()}/auth/${action}`;
 
-const processQueue = (error, token = null) => {
-  failedQueue.forEach((prom) => {
-    if (error) {
-      prom.reject(error);
-    } else {
-      prom.resolve(token);
-    }
+const refreshForRequest = createRefreshCoordinator(sessionStorage, async (refreshToken) => {
+  const { data } = await axios.post(authEndpoint('refresh'), { refresh_token: refreshToken }, { timeout: 15000 });
+  return data?.data || data;
+});
+
+// Send only the captured, locally detached session. A normal interceptor would
+// attach whichever account is now active and could revoke the wrong session.
+export async function revokeCapturedSession({ token, refreshToken }) {
+  const body = refreshToken ? { refresh_token: refreshToken } : undefined;
+  const { data } = await axios.post(authEndpoint('logout'), body, {
+    timeout: 5000,
+    headers: { Authorization: `Bearer ${token}` },
   });
-  failedQueue = [];
-};
+  return data?.success === true;
+}
 
 // Centralized Request Interceptor
 api.interceptors.request.use(
   async (config) => {
     try {
-      if (!API_BASE_URL) throw new Error('API adresi yapılandırılmamış (EXPO_PUBLIC_API_BASE_URL).');
-      const endpoint = new URL(API_BASE_URL);
-      const dev = typeof __DEV__ !== 'undefined' && __DEV__;
-      if (endpoint.username || endpoint.password || endpoint.search || endpoint.hash || endpoint.protocol !== 'https:' && !(dev && endpoint.protocol === 'http:')) throw new Error('Geçerli HTTPS API adresi gerekli.');
-      await applyHeaders(config, AsyncStorage);
+      configuredApiBase();
+      await applyHeaders(config, sessionStorage);
     } catch (error) {
       return Promise.reject(error);
     }
@@ -90,61 +97,22 @@ api.interceptors.response.use(
 
     const originalRequest = error.config;
 
-    // Handle 401 Unauthorized with token refresh mutex
+    // Protected requests may recover once, within the same account and workspace.
     if (
       error.response?.status === 401 &&
       originalRequest &&
       !originalRequest._retry &&
       !originalRequest.url?.includes('/auth/login') &&
-      !originalRequest.url?.includes('/auth/refresh')
+      !originalRequest.url?.includes('/auth/refresh') &&
+      !originalRequest.url?.includes('/auth/logout')
     ) {
-      if (isRefreshing) {
-        return new Promise((resolve, reject) => {
-          failedQueue.push({ resolve, reject });
-        })
-          .then((token) => {
-            originalRequest.headers.Authorization = `Bearer ${token}`;
-            return api(originalRequest);
-          })
-          .catch((err) => Promise.reject(err));
-      }
-
       originalRequest._retry = true;
-      isRefreshing = true;
-
-      let refreshToken;
       try {
-        refreshToken = (await readSession(AsyncStorage)).refreshToken;
-        if (!refreshToken) {
-          throw new Error('No refresh token available');
-        }
-
-        const cleanRefreshUrl = `${API_BASE_URL}/auth/refresh`;
-        const response = await axios.post(
-          cleanRefreshUrl,
-          { refresh_token: refreshToken },
-          { timeout: 15000 }
-        );
-
-        const payload = response.data?.data || response.data;
-        const newAccessToken = payload?.access_token || payload?.token;
-        const newRefreshToken = payload?.refresh_token;
-
-        if (newAccessToken) {
-          if (!await commitRefresh(AsyncStorage, refreshToken, newAccessToken, newRefreshToken)) throw new Error('Oturum değişti; eski yenileme yanıtı kullanılmadı.');
-          originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
-          processQueue(null, newAccessToken);
-          return api(originalRequest);
-        } else {
-          throw new Error('Invalid refresh response payload');
-        }
+        const sentAuthorization = originalRequest.headers?.get?.('Authorization') ?? originalRequest.headers?.Authorization;
+        await refreshForRequest(originalRequest._scs360Session, sentAuthorization);
+        return api(originalRequest);
       } catch (refreshError) {
-        processQueue(refreshError, null);
-        delete api.defaults.headers.common.Authorization;
-        await clearRefresh(AsyncStorage, refreshToken);
         return Promise.reject(refreshError);
-      } finally {
-        isRefreshing = false;
       }
     }
 

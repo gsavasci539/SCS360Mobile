@@ -9,6 +9,12 @@ Kaynak: kullanıcının `remix-okul360.zip` arşivindeki Expo istemcisi. Eski ba
 - Superadmin varsayılan SaaS kurum listesini görür; kurum seçimi açıkça yapılır. “SaaS yönetimine dön” seçimi kaldırır. Sunucunun kurum/yetki kontrolü her istekte geçerlidir.
 - SaaS üyeliği kurum tahsilatından ayrıdır. Web/PWA mevcut üyelik checkout'unu kullanır. Native IOS/ANDROID üyelik satın alımı henüz mağaza ödeme yapılandırması olmadığı için backend tarafından engellenir. Mevcut üyeliğe erişim ayrı kalır; mağaza satın alma kabulü yapılmış sayılmaz.
 
+## Expo oturumu
+
+Android ve iOS erişim ve yenileme belirteçlerini SecureStore'da saklar. Eski AsyncStorage belirteçleri güvenli kayıt tamamlanınca kaldırılır. Yeni bir native derleme gerekir. Ana Web uygulaması HttpOnly oturum çerezlerini kullanır. Expo'nun tarayıcı geliştirme hedefi belirteçleri, profili ve kurum seçimini yalnız sekme belleğinde tutar. Sayfayı yenilemek veya sekmeyi kapatmak yeniden giriş gerektirebilir.
+
+Çıkış önce cihazdaki oturumu temizler, ardından sunucuya o oturumun belirteçleriyle kapatma isteği gönderir. Çevrimdışıyken yerel çıkış uygulanır ve sunucu kapatması doğrulanamadı olarak bildirilir. Geçici bağlantı ve sunucu hataları saklanan oturumu tek başına silmez.
+
 Doğrulama: `npm test`; `npx expo export --platform all --max-workers 2`. Export, Android/iOS cihaz derlemesi veya mağaza/provider kabulü değildir. iOS native derlemesi macOS/Xcode ve kullanıcıya ait imzalama bilgileri gerektirir. EAS proje kimliği ve Android applicationId kaynak arşivinden gelir; buluta build/publish yapılmadı. Gerçek sağlayıcı sandbox anahtarları, erişilebilir HTTPS callback ve ilgili merchant sözleşmeleri hâlâ gereklidir.
 
 Resmi referanslar: [Expo57](https://docs.expo.dev/versions/v57.0.0/), [iyzico CheckoutForm](https://docs.iyzico.com/on-hazirliklar/api-reference-beta/odeme-metotlari/iyzico-odeme-formu-cf), [Apple ödemeler](https://developer.apple.com/app-store/review/guidelines/#payments), [Google Play ödeme politikası](https://support.google.com/googleplay/android-developer/answer/9858738?hl=en).

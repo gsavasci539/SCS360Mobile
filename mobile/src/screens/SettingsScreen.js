@@ -15,7 +15,7 @@ import useAuthStore from '../store/authStore';
 import { colors, spacing, borderRadius, fontSize, fontWeight, shadows } from '../config/theme';
 import { getBottomPadding, getTabBarHeight, getResponsiveContainerStyle, responsiveIconSize, useResponsive } from '../utils/responsive';
 
-export default function SettingsScreen({ navigation }) {
+export default function SettingsScreen() {
   const user = useAuthStore((state) => state.user);
   const setUser = useAuthStore((state) => state.setUser);
   const logout = useAuthStore((state) => state.logout);
@@ -27,23 +27,12 @@ export default function SettingsScreen({ navigation }) {
   }, []);
 
   const fetchUserProfile = async () => {
+    const { sessionId } = useAuthStore.getState();
     try {
       const response = await api.get('/auth/me');
-      setUser(response.data);
+      await setUser(response.data, sessionId);
     } catch (error) {
-      console.error('Fetch profile error:', error);
-    }
-  };
-
-  const handleLogout = async () => {
-    try {
-      await api.post('/auth/logout');
-      logout();
-      navigation.getParent()?.replace('Login');
-    } catch (error) {
-      console.error('Logout error:', error);
-      logout();
-      navigation.getParent()?.replace('Login');
+      console.error('Fetch profile error');
     }
   };
 
@@ -129,7 +118,7 @@ export default function SettingsScreen({ navigation }) {
       </View>
 
       <View style={styles.section}>
-        <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
+        <TouchableOpacity style={styles.logoutButton} onPress={logout}>
           <Ionicons name="log-out-outline" size={responsiveIconSize(19)} color={colors.danger} />
           <Text style={styles.logoutText}>Çıkış Yap</Text>
         </TouchableOpacity>
