@@ -50,57 +50,9 @@ object CsvExportHelper {
             val cleanClassName = className.replace("[^a-zA-Z0-9]".toRegex(), "_").trim('_')
             val file = newExportFile(context, "SCS360_Yoklama_${cleanClassName}_$cleanDate.csv")
 
-            val studentMap = students.associateBy { it.id }
-
-            val writer = OutputStreamWriter(FileOutputStream(file), StandardCharsets.UTF_8)
-            writer.write(BOM) // Excel UTF-8 recognition
-
-            // CSV Header
-            writer.write(
-                listOf(
-                    "Sıra",
-                    "Öğrenci No",
-                    "Öğrenci Adı Soyadı",
-                    "Sınıf",
-                    "Tarih",
-                    "Yoklama Durumu",
-                    "Giriş Saati",
-                    "Vücut Sıcaklığı (°C)",
-                    "Veli Adı",
-                    "Veli Telefon",
-                    "Yoklama Notu"
-                ).joinToString(DELIMITER) + "\n"
-            )
-
-            // Rows
-            records.forEachIndexed { index, record ->
-                val student = studentMap[record.student_id]
-                val statusText = when (record.status.uppercase()) {
-                    "PRESENT" -> "GELDİ"
-                    "ABSENT" -> "GELMEDİ (DEVAMSIZ)"
-                    "LATE" -> "GEÇ GELDİ"
-                    "EXCUSED" -> "İZİNLİ / RAPORLU"
-                    else -> record.status
-                }
-
-                val row = listOf(
-                    (index + 1).toString(),
-                    escapeCsv(student?.student_number ?: "-"),
-                    escapeCsv(record.student_name),
-                    escapeCsv(className.ifBlank { student?.class_name ?: "-" }),
-                    escapeCsv(record.date.ifBlank { date }),
-                    escapeCsv(statusText),
-                    escapeCsv(record.check_in_time ?: "-"),
-                    escapeCsv(record.temperature_celsius?.toString() ?: "-"),
-                    escapeCsv(student?.parent_name ?: "-"),
-                    escapeCsv(student?.parent_phone ?: "-"),
-                    escapeCsv(record.note ?: "")
-                )
-                writer.write(row.joinToString(DELIMITER) + "\n")
+            OutputStreamWriter(FileOutputStream(file), StandardCharsets.UTF_8).use { writer ->
+                writeAttendance(writer, records, students, className, date)
             }
-
-            writer.flush()
-            writer.close()
 
             shareCsvFile(
                 context = context,
@@ -111,6 +63,41 @@ object CsvExportHelper {
         } catch (e: Exception) {
             Log.e(TAG, "Yoklama CSV ihracında hata", e)
             Toast.makeText(context, "CSV oluşturulurken hata oluştu: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    internal fun writeAttendance(
+        writer: Appendable,
+        records: List<AttendanceRecord>,
+        students: List<Student>,
+        className: String,
+        date: String
+    ) {
+        val studentMap = students.associateBy { it.id }
+        val columns = listOf(
+            "Sıra", "Öğrenci No", "Öğrenci Adı Soyadı", "Sınıf",
+            "Tarih", "Yoklama Durumu", "Giriş Saati"
+        )
+        writer.append(BOM).append(columns.joinToString(DELIMITER)).append('\n')
+        records.forEachIndexed { index, record ->
+            val student = studentMap[record.student_id]
+            val statusText = when (record.status.uppercase()) {
+                "PRESENT" -> "GELDİ"
+                "ABSENT" -> "GELMEDİ (DEVAMSIZ)"
+                "LATE" -> "GEÇ GELDİ"
+                "EXCUSED" -> "İZİNLİ / RAPORLU"
+                else -> record.status
+            }
+            val fields = listOf(
+                student?.student_number ?: "-",
+                record.student_name,
+                className.ifBlank { student?.class_name ?: "-" },
+                record.date.ifBlank { date },
+                statusText,
+                record.check_in_time ?: "-"
+            )
+            writer.append((index + 1).toString()).append(DELIMITER)
+                .append(fields.joinToString(DELIMITER, transform = ::escapeCsv)).append('\n')
         }
     }
 
