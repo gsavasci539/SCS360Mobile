@@ -1,16 +1,12 @@
 package com.example.util
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.util.Log
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import com.example.data.model.AttendanceRecord
-import com.example.data.model.AttendanceStatus
 import com.example.data.model.FinanceSummary
 import com.example.data.model.Invoice
 import com.example.data.model.Student
@@ -50,10 +46,9 @@ object CsvExportHelper {
         }
 
         try {
-            val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
             val cleanDate = date.replace("-", "").replace(".", "")
             val cleanClassName = className.replace("[^a-zA-Z0-9]".toRegex(), "_").trim('_')
-            val file = File(exportDir, "SCS360_Yoklama_${cleanClassName}_$cleanDate.csv")
+            val file = newExportFile(context, "SCS360_Yoklama_${cleanClassName}_$cleanDate.csv")
 
             val studentMap = students.associateBy { it.id }
 
@@ -133,9 +128,8 @@ object CsvExportHelper {
         }
 
         try {
-            val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
             val timeStamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(Date())
-            val file = File(exportDir, "SCS360_Finans_Raporu_$timeStamp.csv")
+            val file = newExportFile(context, "SCS360_Finans_Raporu_$timeStamp.csv")
 
             val writer = OutputStreamWriter(FileOutputStream(file), StandardCharsets.UTF_8)
             writer.write(BOM)
@@ -213,7 +207,7 @@ object CsvExportHelper {
     }
 
     /**
-     * Exports full student directory and parent contact list to a CSV file.
+     * Exports student directory and parent contact fields to a CSV file.
      */
     fun exportStudentsToCsv(
         context: Context,
@@ -225,54 +219,12 @@ object CsvExportHelper {
         }
 
         try {
-            val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
             val timeStamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(Date())
-            val file = File(exportDir, "SCS360_Ogrenci_Listesi_$timeStamp.csv")
+            val file = newExportFile(context, "SCS360_Ogrenci_Listesi_$timeStamp.csv")
 
-            val writer = OutputStreamWriter(FileOutputStream(file), StandardCharsets.UTF_8)
-            writer.write(BOM)
-
-            // Header
-            writer.write(
-                listOf(
-                    "Sıra",
-                    "Öğrenci No",
-                    "Ad",
-                    "Soyad",
-                    "Tam Ad",
-                    "Sınıf",
-                    "Eğitim Yılı",
-                    "Veli Adı",
-                    "Veli Telefon",
-                    "Veli E-Posta",
-                    "Sağlık & Alerji Notları",
-                    "Doğum Tarihi",
-                    "Durum"
-                ).joinToString(DELIMITER) + "\n"
-            )
-
-            // Rows
-            students.forEachIndexed { index, student ->
-                val row = listOf(
-                    (index + 1).toString(),
-                    escapeCsv(student.student_number),
-                    escapeCsv(student.first_name),
-                    escapeCsv(student.last_name),
-                    escapeCsv(student.full_name),
-                    escapeCsv(student.class_name),
-                    escapeCsv(student.academic_year),
-                    escapeCsv(student.parent_name),
-                    escapeCsv(student.parent_phone),
-                    escapeCsv(student.parent_email ?: "-"),
-                    escapeCsv(student.allergies_or_diet ?: "Yok"),
-                    escapeCsv(student.birth_date),
-                    escapeCsv(student.status)
-                )
-                writer.write(row.joinToString(DELIMITER) + "\n")
+            OutputStreamWriter(FileOutputStream(file), StandardCharsets.UTF_8).use { writer ->
+                writeStudentRoster(writer, students)
             }
-
-            writer.flush()
-            writer.close()
 
             shareCsvFile(
                 context = context,
@@ -284,6 +236,39 @@ object CsvExportHelper {
             Log.e(TAG, "Öğrenci CSV ihracında hata", e)
             Toast.makeText(context, "CSV oluşturulurken hata oluştu: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
         }
+    }
+
+    internal fun writeStudentRoster(writer: Appendable, students: List<Student>) {
+        val columns = listOf(
+            "Sıra", "Öğrenci No", "Ad", "Soyad", "Tam Ad", "Sınıf", "Eğitim Yılı",
+            "Veli Adı", "Veli Telefon", "Veli E-Posta", "Doğum Tarihi", "Durum"
+        )
+        writer.append(BOM).append(columns.joinToString(DELIMITER)).append('\n')
+        students.forEachIndexed { index, student ->
+            val fields = listOf(
+                student.student_number,
+                student.first_name,
+                student.last_name,
+                student.full_name,
+                student.class_name,
+                student.academic_year,
+                student.parent_name,
+                student.parent_phone,
+                student.parent_email ?: "-",
+                student.birth_date,
+                student.status
+            )
+            writer.append((index + 1).toString()).append(DELIMITER)
+                .append(fields.joinToString(DELIMITER, transform = ::escapeCsv)).append('\n')
+        }
+    }
+
+    internal fun newExportFile(context: Context, displayName: String): File {
+        require(File(displayName).name == displayName)
+        // A grant for a previous export must never open a later export with the same name.
+        val directory = File(File(context.cacheDir, "exports"), UUID.randomUUID().toString())
+        check(directory.mkdirs()) { "Dışa aktarma klasörü oluşturulamadı." }
+        return File(directory, displayName)
     }
 
     /**
@@ -312,29 +297,28 @@ object CsvExportHelper {
             }
 
             context.startActivity(chooser)
-            Toast.makeText(context, successMessage, Toast.LENGTH_SHORT).show()
         } catch (e: Exception) {
-            Log.e(TAG, "Dosya paylaşım hatası, panoya kopyalama deneniyor", e)
-            try {
-                val content = file.readText()
-                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                val clip = ClipData.newPlainText("SCS360 CSV", content)
-                clipboard?.setPrimaryClip(clip)
-                Toast.makeText(context, "CSV içeriği panoya kopyalandı.", Toast.LENGTH_LONG).show()
-            } catch (err: Exception) {
-                Toast.makeText(context, "Paylaşım başarısız: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
-            }
+            Log.e(TAG, "CSV paylaşımı açılamadı", e)
+            file.delete()
+            file.parentFile?.delete()
+            Toast.makeText(context, "CSV paylaşımı açılamadı.", Toast.LENGTH_SHORT).show()
+            return
         }
+        Toast.makeText(context, successMessage, Toast.LENGTH_SHORT).show()
     }
 
     /**
-     * Escapes CSV string to handle semicolons, double quotes, and line breaks according to RFC 4180.
+     * Normalizes text, prevents spreadsheets from interpreting it as a formula, and escapes CSV delimiters.
      */
     private fun escapeCsv(value: String): String {
-        var result = value.replace("\r", " ").replace("\n", " ").trim()
-        if (result.contains(DELIMITER) || result.contains("\"") || result.contains(",")) {
-            result = "\"" + result.replace("\"", "\"\"") + "\""
+        val leading = value.takeWhile { it.isWhitespace() || it.isISOControl() || it.category == CharCategory.FORMAT }
+        val text = value.drop(leading.length).replace('\r', ' ').replace('\n', ' ').trimEnd()
+        val hasControlPrefix = leading.any { it.isISOControl() || it.category == CharCategory.FORMAT }
+        val hasFormulaPrefix = text != "-" && text.firstOrNull()?.let { it in "=+-@＝＋－＠" } == true
+        val safe = if (text.isNotEmpty() && (hasControlPrefix || hasFormulaPrefix)) "'$text" else text
+        if (safe.contains(DELIMITER) || safe.contains("\"") || safe.contains(",")) {
+            return "\"" + safe.replace("\"", "\"\"") + "\""
         }
-        return result
+        return safe
     }
 }

@@ -1447,6 +1447,11 @@ object ApiClientProvider {
         .retryOnConnectionFailure(false)
         .build()
 
+    @Synchronized
+    internal fun captureServerLogout(): NativeServerLogout? =
+        NativeServerLogout.capture(activeBaseUrl, interceptor.authToken)
+
+    @Synchronized
     fun createService(baseUrl: String = DEFAULT_BASE_URL): Okul360ApiService {
         val clean = baseUrl.trim().trimEnd('/')
         val normalizedUrl = if (clean.endsWith("/api")) "$clean/" else "$clean/api/"

@@ -676,7 +676,11 @@ class Okul360ViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun logout() = clearCurrentSession("Oturum kapatıldı.")
+    fun logout() {
+        val serverLogout = com.example.data.remote.ApiClientProvider.captureServerLogout()
+        clearCurrentSession("Oturum kapatıldı.")
+        serverLogout?.enqueue()
+    }
 
     private fun clearCurrentSession(message: String) {
         com.example.data.remote.ApiClientProvider.interceptor.setSession(null)
