@@ -1,9 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applyHeaders, commitRefresh, clearRefresh, createAuthStorage, createRefreshCoordinator, detachSession, readSession, sessionUpdate } from '../src/config/authStorage.mjs';
+import { requireApiRoute } from '../src/config/apiRoute.mjs';
 
 const schoolUser = { id: 'school-user', roles: ['teacher'] };
 const nextUser = { id: 'other-user', roles: ['parent'] };
+
+test('credentials stay on relative configured API routes', () => {
+  const base = 'https://school.example/api';
+  assert.doesNotThrow(() => requireApiRoute('/students/record?filter=a%2Fb', base, base));
+  for (const path of ['https://other.example/api/ready', '//other.example/ready', '/outside/../ready']) {
+    assert.throws(() => requireApiRoute(path, base, base), /yapılandırılan API yoluna/);
+  }
+  assert.throws(() => requireApiRoute('/ready', 'https://other.example', base), /yapılandırılan API yoluna/);
+});
 
 function memory(values = new Map()) {
   return {

@@ -2,6 +2,7 @@ import axios from 'axios';
 import { applyHeaders, createRefreshCoordinator } from './authStorage.mjs';
 import { sessionStorage } from './sessionStorage.js';
 import { describeApiRequest } from './apiDiagnostics.mjs';
+import { requireApiRoute } from './apiRoute.mjs';
 
 // Supplied by the deployment owner; no embedded production host or merchant keys.
 export const API_BASE_URL = (process.env.EXPO_PUBLIC_API_BASE_URL || '').trim().replace(/\/$/, '');
@@ -52,7 +53,7 @@ export async function revokeCapturedSession({ token, refreshToken }) {
 api.interceptors.request.use(
   async (config) => {
     try {
-      configuredApiBase();
+      requireApiRoute(config.url, config.baseURL, configuredApiBase());
       await applyHeaders(config, sessionStorage);
     } catch (error) {
       return Promise.reject(error);
