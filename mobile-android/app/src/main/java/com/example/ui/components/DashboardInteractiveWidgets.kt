@@ -59,6 +59,7 @@ import com.example.data.model.Student
 import com.example.data.remote.NativeTransportClient
 import com.example.data.remote.TransportSummary
 import com.example.data.remote.TransportTelemetry
+import com.example.ui.hooks.dashboardAttendance
 import com.example.ui.navigation.NativeNavigationPolicy
 import com.example.ui.theme.*
 import com.example.ui.viewmodel.Okul360UiState
@@ -1020,6 +1021,7 @@ private fun RenderSingleDashboardWidget(
             onOpenQuickAttendance = onOpenQuickAttendance,
             onNavigateToAttendance = onNavigateToAttendance,
             onUpdateAttendanceStatus = onUpdateAttendanceStatus,
+            isLoading = state.isDashboardLoading,
             modifier = modifier
         )
         DashboardWidgetType.FINANCE -> UncollectedFeesInteractiveWidget(
@@ -1077,36 +1079,17 @@ fun TodayAttendanceInteractiveWidget(
     var selectedSliceId by remember { mutableStateOf<String?>(null) } // "PRESENT", "ABSENT", "LATE", "EXCUSED"
     val brand = LocalDashboardBrandPalette.current
 
-    val records = state.attendanceRecords.filterNot { it.status.equals("UNRECORDED", ignoreCase = true) }
-    val presentCount = if (records.isNotEmpty()) {
-        records.count { it.status.equals("PRESENT", ignoreCase = true) }
-    } else {
-        state.dashboardSummary?.resolvedPresentToday ?: 0
-    }
-    val absentCount = if (records.isNotEmpty()) {
-        records.count { it.status.equals("ABSENT", ignoreCase = true) }
-    } else {
-        state.dashboardSummary?.resolvedAbsentToday ?: 0
-    }
-    val lateCount = if (records.isNotEmpty()) {
-        records.count { it.status.equals("LATE", ignoreCase = true) }
-    } else {
-        state.dashboardSummary?.late_today_count ?: 0
-    }
-    val excusedCount = if (records.isNotEmpty()) {
-        records.count { it.status.equals("EXCUSED", ignoreCase = true) }
-    } else {
-        0
-    }
-
-    val totalRecorded = presentCount + absentCount + lateCount + excusedCount
-    val hasRecords = totalRecorded > 0
-    val attendanceSubtitle = if (hasRecords) {
-        val rate = ((presentCount + lateCount * 0.5f) / totalRecorded).coerceIn(0f, 1f)
-        "$totalRecorded Kayıt • %${(rate * 100).toInt()} Katılım • Dilimlere dokunarak filtreleyin"
-    } else {
-        "Bugün yoklama kaydı yok."
-    }
+    val attendance = state.dashboardAttendance()
+    val absentCount = attendance.absent
+    val lateCount = attendance.late
+    val today = java.time.LocalDate.now(java.time.ZoneId.of("Europe/Istanbul")).toString()
+    val records = if (state.attendanceReady && !state.isAttendanceLoading && state.attendanceDate == today) {
+        state.attendanceRecords.filter { it.id.isNotBlank() && it.date == today }
+    } else emptyList()
+    val hasRecords = attendance.total > 0
+    val attendanceSubtitle = attendance.participationPercent?.let {
+        "${attendance.total} Kayıt • %$it Katılım • Dilimlere dokunarak filtreleyin"
+    } ?: "Bugün yoklama kaydı yok."
 
     val absentRecords = remember(records) {
         records.filter { it.status.equals("ABSENT", ignoreCase = true) }
@@ -1210,10 +1193,11 @@ fun TodayAttendanceInteractiveWidget(
             if (hasRecords) {
                 Spacer(modifier = Modifier.height(10.dp))
                 TodayAttendancePieChart(
-                    presentCount = presentCount,
+                    presentCount = attendance.present,
                     absentCount = absentCount,
                     lateCount = lateCount,
-                    excusedCount = excusedCount,
+                    excusedCount = attendance.excused,
+                    halfDayCount = attendance.halfDay,
                     selectedSliceId = selectedSliceId,
                     onSliceSelected = { slice -> selectedSliceId = slice?.id }
                 )

@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.*
+import com.example.ui.hooks.DashboardAttendance
 import java.util.Locale
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -70,22 +71,25 @@ data class AttendancePieSlice(
  * - Interactive legend chips that synchronize with chart selection
  * - Callback for selected slice to filter contextual action lists
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TodayAttendancePieChart(
     presentCount: Int,
     absentCount: Int,
     lateCount: Int,
     excusedCount: Int = 0,
+    halfDayCount: Int = 0,
     selectedSliceId: String? = null,
     onSliceSelected: (AttendancePieSlice?) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
 
-    val totalStudents = (presentCount + absentCount + lateCount + excusedCount).coerceAtLeast(1)
-    val overallAttendanceRate = (((presentCount + lateCount * 0.5) / totalStudents.toDouble()) * 100).toInt().coerceIn(0, 100)
+    val attendance = DashboardAttendance(presentCount, absentCount, lateCount, excusedCount, halfDayCount)
+    val totalStudents = attendance.total.coerceAtLeast(1)
+    val overallAttendanceRate = attendance.participationPercent ?: 0
 
-    val slices = remember(presentCount, absentCount, lateCount, excusedCount) {
+    val slices = remember(presentCount, absentCount, lateCount, excusedCount, halfDayCount) {
         val list = mutableListOf(
             AttendancePieSlice(
                 id = "PRESENT",
@@ -128,12 +132,25 @@ fun TodayAttendancePieChart(
                 )
             )
         }
+        if (halfDayCount > 0) {
+            list.add(
+                AttendancePieSlice(
+                    id = "HALF_DAY",
+                    label = "Yarım Gün",
+                    count = halfDayCount,
+                    color = Color(0xFF7C3AED),
+                    secondaryColor = Color(0xFFF5F3FF),
+                    icon = Icons.Default.Schedule,
+                    description = "Yarım gün katılan öğrenciler"
+                )
+            )
+        }
         list
     }
 
     // Animation progress for chart entry
     var animTarget by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(presentCount, absentCount, lateCount, excusedCount) {
+    LaunchedEffect(presentCount, absentCount, lateCount, excusedCount, halfDayCount) {
         animTarget = 1f
     }
     val animatedProgress by animateFloatAsState(
@@ -309,12 +326,13 @@ fun TodayAttendancePieChart(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Interactive Legend Chips Row (Katıldı, Gelmedi, Geç Kaldı)
-        Row(
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            maxItemsInEachRow = 3
         ) {
             slices.forEach { slice ->
                 val isSelected = selectedSliceId == slice.id

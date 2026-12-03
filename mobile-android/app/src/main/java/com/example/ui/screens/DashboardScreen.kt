@@ -88,10 +88,11 @@ fun DashboardScreen(
     onNavigateToSubscription: () -> Unit = {},
     onSelectStudent: (Student) -> Unit = {},
     onUpdateAttendanceStatus: (String, String) -> Unit = { _, _ -> },
+    onRefreshRequested: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     // Anti-flicker custom data hook: stabilizes state & manages skeleton loading
-    val dashboardData = useDashboardData(state = state)
+    val dashboardData = useDashboardData(state = state, onRefreshRequested = onRefreshRequested)
     val stableState = dashboardData.stableState
     val spacing = DesignTokens.spacing
 
@@ -107,7 +108,8 @@ fun DashboardScreen(
             DashboardActionTile(
                 id = "attendance",
                 title = "Yoklama",
-                subtitle = "Bugün %${dashboardData.attendanceRatePercent} katılım",
+                subtitle = dashboardData.attendanceRatePercent?.let { "Bugün %$it katılım" }
+                    ?: "Bugün yoklama kaydı yok.",
                 icon = Icons.Default.FactCheck,
                 iconBgColor = Color(0xFFE6F4EA),
                 iconColor = Color(0xFF137333),

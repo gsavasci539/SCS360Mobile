@@ -505,7 +505,7 @@ class Okul360ViewModel(application: Application) : AndroidViewModel(application)
             if (allowed("org.read")) loadOrganizations()
             if (allowed("branch.read")) loadBranches()
             if (allowed("classes.read", "class.read")) loadClasses()
-            if (allowed("dashboard.read")) loadDashboard()
+            if (allowed("dashboard.read", "dashboard.view")) loadDashboard()
             if (allowed("students.read", "student.read")) loadStudents()
             if (allowed("attendance.read")) loadAttendance()
             if (allowed("finance.read")) loadFinance()
@@ -860,15 +860,21 @@ class Okul360ViewModel(application: Application) : AndroidViewModel(application)
     }
 
     // Dashboard Actions
+    private var dashboardGeneration = 0L
+
     fun loadDashboard() {
+        val branch = _uiState.value.selectedBranchId
+        val scope = com.example.data.remote.ApiClientProvider.interceptor.captureScope()
+        val generation = ++dashboardGeneration
+        fun current() = generation == dashboardGeneration && scope.current() && _uiState.value.selectedBranchId == branch
         viewModelScope.launch(requestFailures) {
+            if (!current()) return@launch
             _uiState.update { it.copy(isDashboardLoading = true) }
-            val summary = repository.getDashboardSummary(_uiState.value.selectedBranchId)
-            _uiState.update {
-                it.copy(
-                    dashboardSummary = summary,
-                    isDashboardLoading = false
-                )
+            try {
+                val summary = scope.io { repository.getDashboardSummary(branch) }
+                if (current()) _uiState.update { it.copy(dashboardSummary = summary) }
+            } finally {
+                if (current()) _uiState.update { it.copy(isDashboardLoading = false) }
             }
         }
     }

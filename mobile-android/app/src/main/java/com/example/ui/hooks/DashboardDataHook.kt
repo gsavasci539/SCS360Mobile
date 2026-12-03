@@ -22,7 +22,7 @@ data class DashboardDataSnapshot(
     val absentTodayCount: Int,
     val lateTodayCount: Int,
     val excusedTodayCount: Int,
-    val attendanceRatePercent: Int,
+    val attendanceRatePercent: Int?,
     val totalInvoicedAmount: Double,
     val totalCollectedAmount: Double,
     val uncollectedAmount: Double,
@@ -54,7 +54,9 @@ fun useDashboardData(
     onRefreshRequested: (() -> Unit)? = null
 ): DashboardDataSnapshot {
     // Retain last known hydrated state so transient empty emissions never cause widget collapse/flicker
-    var cachedHydratedState by remember { mutableStateOf(state) }
+    var cachedHydratedState by remember(
+        state.currentUser.id, state.workspaceOrganizationId, state.selectedBranchId
+    ) { mutableStateOf(state) }
     var manualSkeletonRequested by remember { mutableStateOf(false) }
 
     val hasHydratedData = state.students.isNotEmpty() ||
@@ -66,6 +68,7 @@ fun useDashboardData(
         state.students,
         state.invoices,
         state.attendanceRecords,
+        state.dashboardSummary,
         state.classes,
         state.announcements,
         state.leaveNotices,
@@ -82,8 +85,7 @@ fun useDashboardData(
                 selectedRole = state.selectedRole,
                 selectedBranchId = state.selectedBranchId,
                 organizationAccess = state.organizationAccess,
-                announcements = state.announcements.ifEmpty { cachedHydratedState.announcements },
-                attendanceRecords = state.attendanceRecords.ifEmpty { cachedHydratedState.attendanceRecords }
+                announcements = state.announcements.ifEmpty { cachedHydratedState.announcements }
             )
         }
     }
@@ -114,7 +116,11 @@ fun useDashboardData(
         }
     }
 
-    val effectiveState = if (hasHydratedData) state else cachedHydratedState
+    val effectiveState = if (hasHydratedData) state else cachedHydratedState.copy(
+        attendanceRecords = state.attendanceRecords,
+        dashboardSummary = state.dashboardSummary,
+        isDashboardLoading = state.isDashboardLoading
+    )
 
     val isBackgroundRefreshing = (state.isDashboardLoading || state.isDataLoading || state.isStudentsLoading || state.isFinanceLoading) &&
         hasHydratedData &&
@@ -124,34 +130,7 @@ fun useDashboardData(
     val metrics by remember(effectiveState) {
         derivedStateOf {
             val students = effectiveState.students
-            val totalStudents = students.size.coerceAtLeast(1)
-            val records = effectiveState.attendanceRecords
-
-            val present = if (records.isNotEmpty()) {
-                records.count { it.status.equals("PRESENT", ignoreCase = true) }
-            } else {
-                effectiveState.dashboardSummary?.present_today_count ?: (students.size - 2).coerceAtLeast(0)
-            }
-            val absent = if (records.isNotEmpty()) {
-                records.count { it.status.equals("ABSENT", ignoreCase = true) }
-            } else {
-                effectiveState.dashboardSummary?.absent_today_count ?: if (students.isNotEmpty()) 1 else 0
-            }
-            val late = if (records.isNotEmpty()) {
-                records.count { it.status.equals("LATE", ignoreCase = true) }
-            } else {
-                effectiveState.dashboardSummary?.late_today_count ?: if (students.isNotEmpty()) 1 else 0
-            }
-            val excused = if (records.isNotEmpty()) {
-                records.count { it.status.equals("EXCUSED", ignoreCase = true) }
-            } else {
-                0
-            }
-            val attendanceRate = if (students.isEmpty() && records.isEmpty()) {
-                0
-            } else {
-                (((present + late * 0.5f) / totalStudents.toFloat()) * 100f).toInt().coerceIn(0, 100)
-            }
+            val attendance = effectiveState.dashboardAttendance()
 
             val invoices = effectiveState.invoices
             val totalInvoiced = invoices.sumOf { it.amount }
@@ -183,11 +162,11 @@ fun useDashboardData(
             DashboardComputedMetrics(
                 totalStudents = students.size,
                 totalClasses = effectiveState.classes.size,
-                present = present,
-                absent = absent,
-                late = late,
-                excused = excused,
-                attendanceRate = attendanceRate,
+                present = attendance.present,
+                absent = attendance.absent,
+                late = attendance.late,
+                excused = attendance.excused,
+                attendanceRate = attendance.participationPercent,
                 totalInvoiced = totalInvoiced,
                 totalCollected = totalCollected,
                 uncollected = uncollected,
@@ -234,7 +213,7 @@ private data class DashboardComputedMetrics(
     val absent: Int,
     val late: Int,
     val excused: Int,
-    val attendanceRate: Int,
+    val attendanceRate: Int?,
     val totalInvoiced: Double,
     val totalCollected: Double,
     val uncollected: Double,

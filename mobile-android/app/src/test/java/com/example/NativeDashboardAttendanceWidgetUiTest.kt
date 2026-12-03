@@ -53,6 +53,22 @@ class NativeDashboardAttendanceWidgetUiTest {
         compose.onNodeWithText("1 Kayıt • %100 Katılım", substring = true).assertIsDisplayed()
 
         compose.runOnIdle {
+            state.value = state.value.copy(
+                dashboardSummary = DashboardSummary(
+                    present_today = 1, absent_today = 1, late_today = 1,
+                    excused_today = 1, half_day_today = 1, attendance_total_today = 5
+                )
+            )
+        }
+        compose.onNodeWithText("5 Kayıt • %40 Katılım", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Yarım Gün", substring = true).assertExists()
+
+        compose.runOnIdle {
+            state.value = state.value.copy(dashboardSummary = DashboardSummary(attendance_total_today = 0))
+        }
+        assertEmptyCard()
+
+        compose.runOnIdle {
             state.value = state.value.copy(attendanceRecords = listOf(AttendanceRecord(student_id = "unmarked")))
         }
         assertEmptyCard()

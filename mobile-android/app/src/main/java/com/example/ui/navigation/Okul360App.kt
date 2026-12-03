@@ -1131,7 +1131,8 @@ fun Okul360App(viewModel: Okul360ViewModel) {
                                 onNavigateToSecurity = { currentSubScreen = SubScreen.SECURITY },
                                 onNavigateToSubscription = { currentSubScreen = SubScreen.SUBSCRIPTION_BILLING },
                                 onSelectStudent = { viewModel.selectStudent(it) },
-                                onUpdateAttendanceStatus = { stdId, status -> viewModel.updateSingleAttendanceStatus(stdId, status) }
+                                onUpdateAttendanceStatus = { stdId, status -> viewModel.updateSingleAttendanceStatus(stdId, status) },
+                                onRefreshRequested = viewModel::loadInitialData
                             )
                             MainTab.STUDENTS -> StudentsScreen(
                                 state = state,
