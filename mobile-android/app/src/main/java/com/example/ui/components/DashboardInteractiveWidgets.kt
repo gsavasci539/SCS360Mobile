@@ -1077,22 +1077,21 @@ fun TodayAttendanceInteractiveWidget(
     var selectedSliceId by remember { mutableStateOf<String?>(null) } // "PRESENT", "ABSENT", "LATE", "EXCUSED"
     val brand = LocalDashboardBrandPalette.current
 
-    val records = state.attendanceRecords
-    val totalStudents = state.students.size.coerceAtLeast(1)
+    val records = state.attendanceRecords.filterNot { it.status.equals("UNRECORDED", ignoreCase = true) }
     val presentCount = if (records.isNotEmpty()) {
         records.count { it.status.equals("PRESENT", ignoreCase = true) }
     } else {
-        state.dashboardSummary?.present_today_count ?: (totalStudents - 3).coerceAtLeast(1)
+        state.dashboardSummary?.resolvedPresentToday ?: 0
     }
     val absentCount = if (records.isNotEmpty()) {
         records.count { it.status.equals("ABSENT", ignoreCase = true) }
     } else {
-        state.dashboardSummary?.absent_today_count ?: 2
+        state.dashboardSummary?.resolvedAbsentToday ?: 0
     }
     val lateCount = if (records.isNotEmpty()) {
         records.count { it.status.equals("LATE", ignoreCase = true) }
     } else {
-        state.dashboardSummary?.late_today_count ?: 1
+        state.dashboardSummary?.late_today_count ?: 0
     }
     val excusedCount = if (records.isNotEmpty()) {
         records.count { it.status.equals("EXCUSED", ignoreCase = true) }
@@ -1100,9 +1099,14 @@ fun TodayAttendanceInteractiveWidget(
         0
     }
 
-    val totalRecorded = (presentCount + absentCount + lateCount + excusedCount).coerceAtLeast(1)
-    val attendanceRateFloat = ((presentCount + lateCount * 0.5f) / totalRecorded.toFloat()).coerceIn(0f, 1f)
-    val attendancePercent = (attendanceRateFloat * 100).toInt()
+    val totalRecorded = presentCount + absentCount + lateCount + excusedCount
+    val hasRecords = totalRecorded > 0
+    val attendanceSubtitle = if (hasRecords) {
+        val rate = ((presentCount + lateCount * 0.5f) / totalRecorded).coerceIn(0f, 1f)
+        "$totalRecorded Kayıt • %${(rate * 100).toInt()} Katılım • Dilimlere dokunarak filtreleyin"
+    } else {
+        "Bugün yoklama kaydı yok."
+    }
 
     val absentRecords = remember(records) {
         records.filter { it.status.equals("ABSENT", ignoreCase = true) }
@@ -1125,7 +1129,7 @@ fun TodayAttendanceInteractiveWidget(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { expanded = !expanded },
+                    .then(if (hasRecords) Modifier.clickable { expanded = !expanded } else Modifier),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -1159,66 +1163,65 @@ fun TodayAttendanceInteractiveWidget(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false)
                             )
-                            Spacer(modifier = Modifier.width(5.dp))
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = brand.containerLight
-                            ) {
-                                Text(
-                                    text = "Pasta Grafik",
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = brand.primary,
-                                    softWrap = false,
-                                    maxLines = 1,
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
-                                )
+                            if (hasRecords) {
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = brand.containerLight
+                                ) {
+                                    Text(
+                                        text = "Pasta Grafik",
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = brand.primary,
+                                        softWrap = false,
+                                        maxLines = 1,
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
+                                    )
+                                }
                             }
                         }
                         Text(
-                            text = "$totalRecorded Kayıt • %$attendancePercent Katılım • Dilimlere dokunarak filtreleyin",
+                            text = attendanceSubtitle,
                             fontSize = 11.sp,
                             color = Color(0xFF64748B),
-                            maxLines = 1,
+                            maxLines = if (hasRecords) 1 else 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.width(6.dp))
-
-                IconButton(
-                    onClick = { expanded = !expanded },
-                    modifier = Modifier.size(28.dp)
-                ) {
-                    Icon(
-                        imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                        contentDescription = if (expanded) "Daralt" else "Genişlet",
-                        tint = Color(0xFF64748B),
-                        modifier = Modifier.size(20.dp)
-                    )
+                if (hasRecords) {
+                    Spacer(modifier = Modifier.width(6.dp))
+                    IconButton(
+                        onClick = { expanded = !expanded },
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = if (expanded) "Daralt" else "Genişlet",
+                            tint = Color(0xFF64748B),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // =========================================================================
-            // INTERACTIVE ATTENDANCE STATUS PIE / DONUT CHART
-            // =========================================================================
-            TodayAttendancePieChart(
-                presentCount = presentCount,
-                absentCount = absentCount,
-                lateCount = lateCount,
-                excusedCount = excusedCount,
-                selectedSliceId = selectedSliceId,
-                onSliceSelected = { slice ->
-                    selectedSliceId = slice?.id
-                }
-            )
+            if (hasRecords) {
+                Spacer(modifier = Modifier.height(10.dp))
+                TodayAttendancePieChart(
+                    presentCount = presentCount,
+                    absentCount = absentCount,
+                    lateCount = lateCount,
+                    excusedCount = excusedCount,
+                    selectedSliceId = selectedSliceId,
+                    onSliceSelected = { slice -> selectedSliceId = slice?.id }
+                )
+            }
 
             // Expandable Detail Section: Filtered lists & class breakdowns
             AnimatedVisibility(
-                visible = expanded,
+                visible = expanded || !hasRecords,
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically()
             ) {
@@ -1227,7 +1230,7 @@ fun TodayAttendanceInteractiveWidget(
                     Spacer(modifier = Modifier.height(10.dp))
 
                     // Contextual Feedback Card based on selected slice
-                    when (selectedSliceId) {
+                    if (hasRecords) when (selectedSliceId) {
                         "ABSENT" -> {
                             // Gelmedi (Absent) Focus View
                             Surface(
@@ -1390,21 +1393,23 @@ fun TodayAttendanceInteractiveWidget(
 
                         else -> {
                             // Default / Katıldı (Present) View: Class-level progress bars
-                            Text(
-                                text = "Sınıf Bazlı Katılım Oranları",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp,
-                                color = Color(0xFF334155)
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
+                            val recordsByClass = records.groupBy { it.class_id }
+                            val classesWithRecords = state.classes.filter { it.id in recordsByClass }.take(3)
+                            if (classesWithRecords.isNotEmpty()) {
+                                Text(
+                                    text = "Sınıf Bazlı Katılım Oranları",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp,
+                                    color = Color(0xFF334155)
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                            }
 
-                            state.classes.take(3).forEach { cls ->
-                                val clsRecords = records.filter { it.class_id == cls.id }
+                            classesWithRecords.forEach { cls ->
+                                val clsRecords = recordsByClass.getValue(cls.id)
                                 val clsTotal = clsRecords.size.coerceAtLeast(cls.student_count.coerceAtLeast(1))
-                                val clsPresent = if (clsRecords.isNotEmpty()) {
-                                    clsRecords.count { it.status == "PRESENT" || it.status == "LATE" }
-                                } else {
-                                    (clsTotal * 0.94).toInt().coerceAtLeast(1)
+                                val clsPresent = clsRecords.count {
+                                    it.status.equals("PRESENT", ignoreCase = true) || it.status.equals("LATE", ignoreCase = true)
                                 }
                                 val clsRate = (clsPresent.toFloat() / clsTotal.toFloat()).coerceIn(0f, 1f)
 
