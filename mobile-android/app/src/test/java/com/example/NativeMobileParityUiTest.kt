@@ -649,7 +649,7 @@ class NativeMobileParityUiTest {
         compose.onAllNodesWithText("Foreign child", substring = true).assertCountEquals(0)
     }
     @Test fun missingParentDailyRecordsNeverBecomeInventedMealsHealthOrScores() {
-        compose.setContent { Okul360Theme { ParentVerifiedRecordsPane(id(7), "today-status") } }
+        compose.setContent { Okul360Theme { ParentVerifiedRecordsPane(id(7), "today-status", canReadAttendance = true) } }
         compose.waitUntil(15000) { compose.onAllNodesWithText("Bugün için yoklama kaydı yok.").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("parent_verified_today-status").performScrollToNode(hasText("Bugün için günlük rapor kaydı yok."))
         compose.onNodeWithText("Bugün için günlük rapor kaydı yok.").assertExists()

@@ -105,6 +105,7 @@ class NativeDailyReportUiTest {
         val oldBranch = UUID(37, 1).toString()
         val newBranch = UUID(37, 2).toString()
         val report = UUID(37, 3).toString()
+        val organization = UUID(37, 7).toString()
         val version = "a".repeat(64)
         val branch = mutableStateOf(oldBranch)
         val saved = mutableLongStateOf(0L)
@@ -130,7 +131,6 @@ class NativeDailyReportUiTest {
                     "null"
                 }
                 exchange.requestURI.path.endsWith("/$report") -> {
-                    detailReads.incrementAndGet()
                     if (removed.get()) {
                         exchange.sendResponseHeaders(404, -1)
                         exchange.close()
@@ -158,13 +158,16 @@ class NativeDailyReportUiTest {
                 exchange.responseHeaders.add("Content-Type", "application/json")
                 exchange.sendResponseHeaders(200, body.size.toLong())
                 exchange.responseBody.use { it.write(body) }
+                if (exchange.requestMethod == "GET" && exchange.requestURI.path.endsWith("/$report")) {
+                    detailReads.incrementAndGet()
+                }
             } catch (_: java.io.IOException) {
                 exchange.close()
             }
         }
         server.start()
         ApiClientProvider.createService("http://127.0.0.1:${server.address.port}/api/")
-        interceptor.setSession("synthetic-report-editor", branch = oldBranch)
+        interceptor.setSession("synthetic-report-editor", organization, branch = oldBranch)
         try {
             lateinit var clearFocus: () -> Unit
             compose.setContent {
@@ -173,7 +176,8 @@ class NativeDailyReportUiTest {
                         val focus = LocalFocusManager.current
                         clearFocus = { focus.clearFocus() }
                         DailyReportsScreen(Okul360UiState(isLoggedIn = true, selectedBranchId = branch.value,
-                            currentUser = User(id = UUID(37, 6).toString(), permissions = listOf("daily_reports.read", "daily_reports.write")),
+                            currentUser = User(id = UUID(37, 6).toString(), organization_id = organization,
+                                permissions = listOf("daily_reports.read", "daily_reports.write")),
                             dailyReportSavedRevision = saved.longValue), onNavigateBack = {})
                     }
                 }
@@ -195,7 +199,10 @@ class NativeDailyReportUiTest {
             compose.onNodeWithText("Karneyi aç").assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick) { assertTrue(it()) }
             assertTrue(compose.onAllNodesWithText("Karne ayrıntısı").fetchSemanticsNodes().isNotEmpty())
             compose.waitUntil(10_000) { detailReads.get() > 0 }
-            compose.waitUntil(10_000) { compose.onAllNodesWithText("Sil").fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithText("Sil").fetchSemanticsNodes().isNotEmpty() ||
+                    compose.onAllNodesWithText("Tekrar dene").fetchSemanticsNodes().isNotEmpty()
+            }
             compose.onNodeWithText("Sil").performClick()
             compose.onNodeWithText("Karneyi sil").performClick()
             compose.waitUntil(10_000) { requests.count { it == filtered } >= 3 }
