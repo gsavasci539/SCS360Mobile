@@ -23,6 +23,7 @@ const presentString = value => typeof value === 'string' && value.trim() && valu
 
 export function createAuthStorage(legacy, secure, newSessionId, metadata = legacy) {
   let legacyPurged = false;
+  let workspaceVersion = 0;
   const clearListeners = new Set();
   async function purgeLegacyTokens() {
     if (legacyPurged) return;
@@ -45,27 +46,33 @@ export function createAuthStorage(legacy, secure, newSessionId, metadata = legac
         await writeCredentials(credentials);
         await writeProfile(credentials.sessionId, profile);
         await purgeLegacyTokens();
-        return { ...credentials, user: profile, workspace };
+        return { ...credentials, user: profile, workspace, workspaceVersion };
       }
       // A persisted empty record prevents an old backup from becoming a session later.
       await writeCredentials(null);
       await purgeLegacyTokens();
-      return emptySession;
+      return { ...emptySession, workspaceVersion };
     }
 
     await purgeLegacyTokens();
     const credentials = parseRecord(saved);
     if (!credentials?.sessionId || credentials.sessionId !== profile?.sessionId ||
-        !presentString(credentials.token) || !profile.user) return emptySession;
-    return { ...credentials, user: profile.user, workspace };
+        !presentString(credentials.token) || !profile.user) return { ...emptySession, workspaceVersion };
+    return { ...credentials, user: profile.user, workspace, workspaceVersion };
+  }
+
+  async function setWorkspace(id) {
+    if (id) await metadata.setItem('workspaceOrganizationId', id);
+    else await metadata.removeItem('workspaceOrganizationId');
+    workspaceVersion += 1;
   }
 
   return {
     read,
     writeCredentials,
     writeProfile,
-    removeWorkspace: () => metadata.removeItem('workspaceOrganizationId'),
-    setWorkspace: id => id ? metadata.setItem('workspaceOrganizationId', id) : metadata.removeItem('workspaceOrganizationId'),
+    removeWorkspace: () => setWorkspace(null),
+    setWorkspace,
     onClear(listener) {
       clearListeners.add(listener);
     },
@@ -94,7 +101,16 @@ export function createAuthStorage(legacy, secure, newSessionId, metadata = legac
 export const readSession = storage => sessionUpdate(() => storage.read());
 
 function sameContext(expected, current) {
-  return Boolean(expected?.sessionId && expected.sessionId === current.sessionId && expected.workspace === current.workspace);
+  return Boolean(expected && expected.sessionId === current.sessionId &&
+    expected.workspace === current.workspace && expected.workspaceVersion === current.workspaceVersion);
+}
+
+const contextChanged = () => new Error('Oturum değişti; önceki kurum veya oturum yanıtı kullanılmadı.');
+
+export async function ensureRequestContext(config, storage) {
+  if (config?._scs360Session && !sameContext(config._scs360Session, await readSession(storage))) {
+    throw contextChanged();
+  }
 }
 
 function sameCredentials(expected, current) {
@@ -105,10 +121,10 @@ function sameCredentials(expected, current) {
 export async function applyHeaders(config, storage) {
   const current = await readSession(storage);
   const previous = config._scs360Session;
-  if (config._retry && !sameContext(previous, current)) {
-    throw new Error('Oturum değişti; önceki istek yeniden gönderilmedi.');
-  }
-  config._scs360Session = { sessionId: current.sessionId, workspace: current.workspace };
+  if (config._retry && (!current.sessionId || !sameContext(previous, current))) throw contextChanged();
+  config._scs360Session = {
+    sessionId: current.sessionId, workspace: current.workspace, workspaceVersion: current.workspaceVersion,
+  };
   if (current.token) config.headers.Authorization = `Bearer ${current.token}`;
   else delete config.headers.Authorization;
   if (current.workspace) config.headers['X-SCS360-Organization-Id'] = current.workspace;
@@ -139,7 +155,7 @@ export function createRefreshCoordinator(storage, requestRefresh) {
   const flights = new Map();
   return async (context, sentAuthorization) => {
     const current = await readSession(storage);
-    if (!sameContext(context, current)) throw new Error('Oturum değişti; önceki istek yeniden gönderilmedi.');
+    if (!current.sessionId || !sameContext(context, current)) throw contextChanged();
     if (sentAuthorization !== `Bearer ${current.token}`) return;
     if (!current.refreshToken) {
       await clearRefresh(storage, current);

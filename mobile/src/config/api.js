@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { applyHeaders, createRefreshCoordinator } from './authStorage.mjs';
+import { applyHeaders, createRefreshCoordinator, ensureRequestContext } from './authStorage.mjs';
 import { sessionStorage } from './sessionStorage.js';
 import { describeApiRequest } from './apiDiagnostics.mjs';
 import { requireApiRoute } from './apiRoute.mjs';
@@ -66,7 +66,8 @@ api.interceptors.request.use(
 
 // Centralized Response Interceptor for data unwrapping, 401 token refresh and error handling
 api.interceptors.response.use(
-  (response) => {
+  async (response) => {
+    await ensureRequestContext(response.config, sessionStorage);
     lastApiLog = {
       ...describeApiRequest(response.config, response.status),
       error: null,
@@ -91,6 +92,7 @@ api.interceptors.response.use(
     return response;
   },
   async (error) => {
+    await ensureRequestContext(error.config, sessionStorage);
     lastApiLog = {
       ...describeApiRequest(error.config, error.response?.status),
       error: 'İstek başarısız',
@@ -101,7 +103,7 @@ api.interceptors.response.use(
     // Protected requests may recover once, within the same account and workspace.
     if (
       error.response?.status === 401 &&
-      originalRequest &&
+      originalRequest?._scs360Session?.sessionId &&
       !originalRequest._retry &&
       !originalRequest.url?.includes('/auth/login') &&
       !originalRequest.url?.includes('/auth/refresh') &&

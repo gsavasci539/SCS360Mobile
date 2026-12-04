@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyHeaders, commitRefresh, clearRefresh, createAuthStorage, createRefreshCoordinator, detachSession, readSession, sessionUpdate } from '../src/config/authStorage.mjs';
+import { applyHeaders, commitRefresh, clearRefresh, createAuthStorage, createRefreshCoordinator, detachSession, ensureRequestContext, readSession, sessionUpdate } from '../src/config/authStorage.mjs';
 import { requireApiRoute } from '../src/config/apiRoute.mjs';
 
 const schoolUser = { id: 'school-user', roles: ['teacher'] };
@@ -110,6 +110,30 @@ test('a request cannot be automatically replayed after switching workspace', asy
   const previous = await applyHeaders({ headers: {} }, storage);
   await sessionUpdate(() => storage.setWorkspace('other-school'));
   await assert.rejects(applyHeaders({ ...previous, _retry: true }, storage), /Oturum değişti/);
+});
+
+test('only the original session and workspace selection can consume a response', async () => {
+  const { storage } = fixture();
+  const first = await applyHeaders({ headers: {} }, storage);
+  await ensureRequestContext(first, storage);
+
+  await sessionUpdate(() => storage.setWorkspace('other-school'));
+  const second = await applyHeaders({ headers: {} }, storage);
+  await assert.rejects(ensureRequestContext(first, storage), /Oturum değişti/);
+  await ensureRequestContext(second, storage);
+
+  await sessionUpdate(() => storage.setWorkspace('selected-school'));
+  await assert.rejects(ensureRequestContext(first, storage), /Oturum değişti/);
+  await assert.rejects(applyHeaders({ ...first, _retry: true }, storage), /Oturum değişti/);
+  const third = await applyHeaders({ headers: {} }, storage);
+  await ensureRequestContext(third, storage);
+
+  await sessionUpdate(() => storage.clear());
+  await assert.rejects(ensureRequestContext(third, storage), /Oturum değişti/);
+  const login = await applyHeaders({ headers: {} }, storage);
+  await ensureRequestContext(login, storage);
+  await sessionUpdate(() => storage.login(nextUser, 'new-access', 'new-refresh'));
+  await assert.rejects(ensureRequestContext(login, storage), /Oturum değişti/);
 });
 
 test('logout detaches only the expected account and captures its real revocation credentials', async () => {
