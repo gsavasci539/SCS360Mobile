@@ -44,7 +44,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.FontWeight
@@ -98,6 +100,7 @@ enum class DashboardWidgetType(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun InteractiveDashboardWidgetsSection(
     state: Okul360UiState,
@@ -420,15 +423,16 @@ fun InteractiveDashboardWidgetsSection(
                 .testTag("interactive_dashboard_widgets_section"),
             verticalArrangement = Arrangement.spacedBy(gridGap)
         ) {
-            // Section Header with Live Pulse Badge, Color Palette Picker & Reorder Action
-            Row(
+            val compactHeading = LocalConfiguration.current.screenWidthDp / LocalDensity.current.fontScale < 500
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
+                    modifier = (if (compactHeading) Modifier.fillMaxWidth() else Modifier.weight(1f))
+                        .align(Alignment.CenterVertically)
                 ) {
                     Box(
                         modifier = Modifier
@@ -444,12 +448,15 @@ fun InteractiveDashboardWidgetsSection(
                             fontSize = 14.sp,
                             color = NeutralTextPrimary
                         ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                FlowRow(
+                    modifier = Modifier.align(Alignment.CenterVertically),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     // Brand Color Palette Picker Button
                     Surface(
                         shape = RoundedCornerShape(20.dp),
@@ -482,8 +489,6 @@ fun InteractiveDashboardWidgetsSection(
                             )
                         }
                     }
-
-                    Spacer(modifier = Modifier.width(5.dp))
 
                     // "Düzenle" / "Bitti" Mode Toggle Button
                     Surface(
@@ -518,7 +523,6 @@ fun InteractiveDashboardWidgetsSection(
                     }
 
                     if (onRefreshClicked != null) {
-                        Spacer(modifier = Modifier.width(6.dp))
                         Surface(
                             shape = RoundedCornerShape(20.dp),
                             color = SurfaceContainer,
@@ -1450,12 +1454,17 @@ fun TodayAttendanceInteractiveWidget(
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                             modifier = Modifier
                                 .weight(1f)
-                                .height(38.dp)
+                                .heightIn(min = 38.dp)
                                 .testTag("widget_btn_quick_attendance")
                         ) {
                             Icon(Icons.Default.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Hızlı Yoklama Al", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = "Hızlı Yoklama Al",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center
+                            )
                         }
 
                         OutlinedButton(
@@ -1465,13 +1474,14 @@ fun TodayAttendanceInteractiveWidget(
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                             modifier = Modifier
                                 .weight(1f)
-                                .height(38.dp)
+                                .heightIn(min = 38.dp)
                         ) {
                             Text(
                                 text = "Yoklama Sayfası",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF334155)
+                                color = Color(0xFF334155),
+                                textAlign = TextAlign.Center
                             )
                         }
                     }

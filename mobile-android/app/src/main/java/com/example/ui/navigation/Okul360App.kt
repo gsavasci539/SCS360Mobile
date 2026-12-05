@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -654,7 +655,12 @@ fun Okul360App(viewModel: Okul360ViewModel) {
             }
         },
         floatingActionButton = {
-            if (currentSubScreen == SubScreen.NONE && currentTab != MainTab.AI_CHATBOT) {
+            val configuration = LocalConfiguration.current
+            val dashboardHasRoomForFab = configuration.screenHeightDp >= 480 &&
+                configuration.screenWidthDp / LocalDensity.current.fontScale >= 400
+            if (currentSubScreen == SubScreen.NONE && currentTab != MainTab.AI_CHATBOT &&
+                (currentTab != MainTab.HOME || dashboardHasRoomForFab)
+            ) {
                 HomeSpeedDialFab(
                     expanded = homeFabExpanded,
                     onExpandedChange = { homeFabExpanded = it },

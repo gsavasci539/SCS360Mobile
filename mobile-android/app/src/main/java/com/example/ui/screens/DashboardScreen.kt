@@ -17,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,7 +52,7 @@ data class DashboardActionTile(
     val onClick: () -> Unit
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DashboardScreen(
     state: Okul360UiState,
@@ -198,16 +200,18 @@ fun DashboardScreen(
             if (dashboardData.isInitialSkeletonLoading) {
                 DashboardHeroHeaderSkeleton()
             } else {
-                Row(
+                val compactGreeting = LocalConfiguration.current.screenWidthDp / LocalDensity.current.fontScale < 440
+                FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f)
+                        modifier = (if (compactGreeting) Modifier.fillMaxWidth() else Modifier.weight(1f))
+                            .align(Alignment.CenterVertically)
                     ) {
                         Surface(
                             modifier = Modifier.size(38.dp),
@@ -239,24 +243,29 @@ fun DashboardScreen(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            Text(
-                                text = "${stableState.currentUser.institution_name} • ${stableState.currentUser.branch_name}",
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    color = NeutralTextSecondary,
-                                    fontSize = 11.5.sp
-                                ),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            val scopeLabel = listOf(
+                                stableState.currentUser.institution_name,
+                                stableState.currentUser.branch_name
+                            ).filter { it.isNotBlank() }.joinToString(" • ")
+                            if (scopeLabel.isNotEmpty()) {
+                                Text(
+                                    text = scopeLabel,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = NeutralTextSecondary,
+                                        fontSize = 11.5.sp
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
-
-                    Spacer(modifier = Modifier.width(6.dp))
 
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = Color(0xFF0F172A),
                         modifier = Modifier
+                            .align(Alignment.CenterVertically)
                             .clip(RoundedCornerShape(12.dp))
                             .clickable { showQuickActionModal = true }
                             .testTag("dashboard_quick_action_modal_header_btn")
@@ -283,12 +292,11 @@ fun DashboardScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.width(6.dp))
-
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = PrimaryBlueContainer,
                         modifier = Modifier
+                            .align(Alignment.CenterVertically)
                             .clip(RoundedCornerShape(12.dp))
                             .clickable { onOpenAddStudent() }
                             .testTag("dashboard_add_student_btn")
