@@ -162,9 +162,6 @@ data class Okul360UiState(
     val leaveNotices: List<LeaveNotice> = emptyList(),
     val pickupNotices: List<PickupNotice> = emptyList(),
 
-    // Academic Schedule & Exams
-    val timetableSlots: List<TimetableSlot> = emptyList(),
-
     // Direct Messaging & Parent-Teacher Chat State
     val selectedConversationId: String? = null,
     val showThemeConfigDialog: Boolean = false,
