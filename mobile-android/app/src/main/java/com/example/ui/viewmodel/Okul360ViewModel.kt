@@ -1,5 +1,9 @@
 package com.example.ui.viewmodel
 
+import androidx.compose.runtime.mutableStateOf
+import com.example.ui.navigation.MainTab
+import com.example.ui.navigation.SubScreen
+
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -246,6 +250,23 @@ class Okul360ViewModel(application: Application) : AndroidViewModel(application)
     private val _uiState = MutableStateFlow(Okul360UiState())
     private var subscriptionRefresh: Job? = null
     val uiState: StateFlow<Okul360UiState> = _uiState.asStateFlow()
+
+    internal class NavigationState {
+        val tab = mutableStateOf(MainTab.HOME)
+        val screen = mutableStateOf(SubScreen.NONE)
+    }
+
+    private var navigationOwner: Triple<String, UserRole, String>? = null
+    private var navigationState = NavigationState()
+
+    internal fun navigationFor(state: Okul360UiState): NavigationState {
+        val owner = if (state.isLoggedIn) Triple(state.currentUser.id, state.selectedRole, state.serverBaseUrl) else null
+        if (owner != navigationOwner) {
+            navigationOwner = owner
+            navigationState = NavigationState()
+        }
+        return navigationState
+    }
 
     private var attendanceEditor: com.example.data.remote.NativeAttendanceEditor? = null
     private var attendanceGeneration = 0L

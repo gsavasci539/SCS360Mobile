@@ -107,8 +107,9 @@ fun Okul360App(viewModel: Okul360ViewModel) {
     var showSplashScreen by remember { mutableStateOf(true) }
     var showGlobalSearchDialog by remember { mutableStateOf(false) }
     var showChatbotDialog by remember { mutableStateOf(false) }
-    var currentTab by remember { mutableStateOf(MainTab.HOME) }
-    var currentSubScreen by remember { mutableStateOf(SubScreen.NONE) }
+    val navigation = viewModel.navigationFor(state)
+    var currentTab by navigation.tab
+    var currentSubScreen by navigation.screen
     var homeFabExpanded by remember { mutableStateOf(false) }
     var showQuickPaymentSheet by remember(com.example.ui.components.financePresentationScope(state)) { mutableStateOf(false) }
     var showQuickAttendanceSheet by remember { mutableStateOf(false) }
