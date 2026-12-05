@@ -459,7 +459,7 @@ fun Okul360App(viewModel: Okul360ViewModel) {
 
     Scaffold(
         modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top),
         topBar = {
             if (currentSubScreen == SubScreen.NONE) {
                 TopBrandHeader(
@@ -701,7 +701,9 @@ fun Okul360App(viewModel: Okul360ViewModel) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(innerPadding)
+                // The content banners sit before screens with their own top app bars.
+                .consumeWindowInsets(PaddingValues(top = innerPadding.calculateTopPadding())),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // Offline Mode Banner
