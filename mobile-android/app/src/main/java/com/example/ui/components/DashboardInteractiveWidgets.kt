@@ -1696,7 +1696,7 @@ fun CriticalRiskAndCampusPulseWidget(
                         Spacer(modifier = Modifier.width(6.dp))
                         Column {
                             Text(
-                                text = "${riskItems.size.coerceAtLeast(2)} Öğrenci",
+                                text = "${riskItems.size} Öğrenci",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.sp,
                                 color = Color(0xFFBE123C)

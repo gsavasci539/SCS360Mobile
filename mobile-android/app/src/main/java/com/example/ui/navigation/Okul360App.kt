@@ -18,8 +18,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -427,6 +429,10 @@ fun Okul360App(viewModel: Okul360ViewModel) {
         MainTab.OTHER
     ).filter { state.selectedRole != UserRole.CUSTOM || NativeNavigationPolicy.tab(state.currentUser, it) }
 
+    val unreadNotificationsAndAnnouncementsCount = remember(state.notifications, state.announcements) {
+        state.notifications.count { !it.is_read } + state.announcements.count { it.read_count == 0 }
+    }
+
     val subscreensWithOwnTopBar = remember {
         setOf(
             SubScreen.APPOINTMENTS,
@@ -450,6 +456,7 @@ fun Okul360App(viewModel: Okul360ViewModel) {
     }
 
     Scaffold(
+        modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             if (currentSubScreen == SubScreen.NONE) {
@@ -472,7 +479,7 @@ fun Okul360App(viewModel: Okul360ViewModel) {
                     onChatbotClicked = {
                         showChatbotDialog = true
                     },
-                    unreadNotificationsCount = (state.notifications.count { !it.is_read } + state.announcements.count { it.read_count == 0 }).let { if (it > 0) it else 3 }
+                    unreadNotificationsCount = unreadNotificationsAndAnnouncementsCount
                 )
             } else if (currentSubScreen !in subscreensWithOwnTopBar && !(currentSubScreen == SubScreen.DIRECT_MESSAGING && state.selectedConversationId != null)) {
                 Surface(
@@ -534,10 +541,12 @@ fun Okul360App(viewModel: Okul360ViewModel) {
                     tonalElevation = 2.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Box(
+                    BoxWithConstraints(
                         modifier = Modifier.fillMaxWidth(),
                         contentAlignment = Alignment.Center
                     ) {
+                        val scaledTabWidth = minOf(maxWidth, 840.dp).value /
+                            visibleTabs.size.coerceAtLeast(1) / LocalDensity.current.fontScale
                         NavigationBar(
                             modifier = Modifier.widthIn(max = 840.dp),
                             containerColor = MaterialTheme.colorScheme.surface,
@@ -549,13 +558,6 @@ fun Okul360App(viewModel: Okul360ViewModel) {
                             val overdueInvoicesCount = remember(state.invoices) {
                                 state.invoices.count { it.status.equals("OVERDUE", ignoreCase = true) }
                             }
-                            val unreadNotificationsAndAnnouncementsCount = remember(state.notifications, state.announcements) {
-                                val unreadNotifs = state.notifications.count { !it.is_read }
-                                val unreadAnnouncements = state.announcements.count { it.read_count == 0 }
-                                val total = unreadNotifs + unreadAnnouncements
-                                if (total > 0) total else 3
-                            }
-
                             visibleTabs.forEach { tab ->
                                 val isSelected = when (tab) {
                                     MainTab.AI_CHATBOT -> currentTab == MainTab.AI_CHATBOT && currentSubScreen == SubScreen.NONE
@@ -569,6 +571,16 @@ fun Okul360App(viewModel: Okul360ViewModel) {
                                     MainTab.ATTENDANCE -> absentCountToday
                                     MainTab.FINANCE -> overdueInvoicesCount
                                     else -> 0
+                                }
+                                val tabLabel = if (scaledTabWidth < 72) {
+                                    when (tab) {
+                                        MainTab.HOME -> "Ana"
+                                        MainTab.STUDENTS -> "Öğrenci"
+                                        MainTab.NOTIFICATIONS -> "Bildirim"
+                                        else -> tab.title
+                                    }
+                                } else {
+                                    tab.title
                                 }
 
                                 NavigationBarItem(
@@ -616,13 +628,16 @@ fun Okul360App(viewModel: Okul360ViewModel) {
                                             )
                                         }
                                     },
-                                    label = {
-                                        Text(
-                                            text = tab.title,
-                                            fontSize = 10.sp,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                            maxLines = 1
-                                        )
+                                    label = if (scaledTabWidth < 56) null else {
+                                        {
+                                            Text(
+                                                text = tabLabel,
+                                                fontSize = 10.sp,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     },
                                     colors = NavigationBarItemDefaults.colors(
                                         selectedIconColor = PrimaryBlue,

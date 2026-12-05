@@ -17,6 +17,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -26,6 +28,7 @@ import com.example.data.model.Branch
 import com.example.data.model.UserRole
 import com.example.ui.theme.*
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TopBrandHeader(
     institutionName: String,
@@ -38,13 +41,14 @@ fun TopBrandHeader(
     onNotificationsClicked: (() -> Unit)? = null,
     onSearchClicked: (() -> Unit)? = null,
     onChatbotClicked: (() -> Unit)? = null,
-    unreadNotificationsCount: Int = 3,
+    unreadNotificationsCount: Int = 0,
     modifier: Modifier = Modifier
 ) {
     var branchMenuExpanded by remember { mutableStateOf(false) }
     var roleMenuExpanded by remember { mutableStateOf(false) }
 
     val currentBranch = branches.find { it.id == selectedBranchId } ?: branches.firstOrNull()
+    val compact = LocalConfiguration.current.screenWidthDp / LocalDensity.current.fontScale < 440
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -58,19 +62,20 @@ fun TopBrandHeader(
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
                     .widthIn(max = 840.dp)
+                    .fillMaxWidth()
                     .statusBarsPadding()
                     .padding(horizontal = 14.dp, vertical = 8.dp)
             ) {
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    maxItemsInEachRow = if (compact) 1 else 2
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).align(Alignment.CenterVertically)
                     ) {
                         Surface(
                             modifier = Modifier.size(36.dp),
@@ -122,7 +127,10 @@ fun TopBrandHeader(
                                             text = "SaaS",
                                             fontSize = 9.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = OnPrimaryBlueContainer
+                                            color = OnPrimaryBlueContainer,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
@@ -138,7 +146,8 @@ fun TopBrandHeader(
                                         modifier = Modifier.size(12.dp)
                                     )
                                     Text(
-                                        text = "${currentBranch?.name ?: institutionName} (${currentBranch?.student_count ?: 0})",
+                                        text = currentBranch?.let { "${it.name} (${it.student_count})" }
+                                            ?: institutionName.ifBlank { "Kurum seçilmedi" },
                                         style = MaterialTheme.typography.bodySmall.copy(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             fontWeight = FontWeight.Medium,
@@ -203,14 +212,17 @@ fun TopBrandHeader(
                         }
                     }
 
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    FlowRow(
+                        modifier = (if (compact) Modifier.fillMaxWidth() else Modifier)
+                            .align(Alignment.CenterVertically),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.End),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         // AI Chatbot Button (Compact 32dp circle without M3 48dp background expansion)
                         if (onChatbotClicked != null) {
                             Box(
                                 modifier = Modifier
+                                    .align(Alignment.CenterVertically)
                                     .size(32.dp)
                                     .clip(CircleShape)
                                     .background(Brush.horizontalGradient(listOf(Color(0xFF4338CA), Color(0xFF7C3AED))))
@@ -231,6 +243,7 @@ fun TopBrandHeader(
                         if (onSearchClicked != null) {
                             Box(
                                 modifier = Modifier
+                                    .align(Alignment.CenterVertically)
                                     .size(32.dp)
                                     .clip(CircleShape)
                                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
@@ -251,6 +264,7 @@ fun TopBrandHeader(
                         if (onNotificationsClicked != null) {
                             Box(
                                 modifier = Modifier
+                                    .align(Alignment.CenterVertically)
                                     .size(32.dp)
                                     .clip(CircleShape)
                                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
@@ -286,7 +300,8 @@ fun TopBrandHeader(
                         // Quick role badge button
                         RoleSwitchBadge(
                             selectedRole = selectedRole,
-                            onRoleSelected = onRoleSelected
+                            onRoleSelected = onRoleSelected,
+                            modifier = Modifier.align(Alignment.CenterVertically)
                         )
                     }
                 }
